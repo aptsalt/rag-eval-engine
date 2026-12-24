@@ -72,8 +72,11 @@ def _check_qdrant_health() -> None:
     except Exception as exc:
         raise HTTPException(
             status_code=503,
-            detail=f"Qdrant is not available at {settings.qdrant_url}. Start Qdrant before uploading. ({exc})",
-        )
+            detail=(
+                f"Qdrant is not available at {settings.qdrant_url}. "
+                f"Start Qdrant before uploading. ({exc})"
+            ),
+        ) from exc
 
 
 @router.post("/ingest", response_model=IngestResponse)
@@ -91,7 +94,10 @@ async def ingest_documents(
     if len(files) > settings.max_files_per_upload:
         raise HTTPException(
             status_code=400,
-            detail=f"Too many files. Maximum {settings.max_files_per_upload} files per upload, got {len(files)}.",
+            detail=(
+                f"Too many files. Maximum {settings.max_files_per_upload} files per upload, "
+                f"got {len(files)}."
+            ),
         )
 
     max_bytes = settings.max_file_size_mb * 1024 * 1024

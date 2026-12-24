@@ -25,6 +25,8 @@ export function Sidebar() {
     const stored = localStorage.getItem('theme');
     const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
     const isDark = stored === 'dark' || (!stored && prefersDark);
+    // localStorage is only readable after mount; reading it during render would break hydration.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setDarkMode(isDark);
     document.documentElement.classList.toggle('dark', isDark);
   }, []);
@@ -53,7 +55,7 @@ export function Sidebar() {
   const sidebarContent = (
     <>
       <div className="flex h-16 items-center gap-2 border-b border-gray-200 dark:border-gray-700 px-6">
-        <div className="h-8 w-8 rounded-lg bg-gradient-to-br from-brand-500 to-brand-700 flex items-center justify-center shadow-sm">
+        <div className="h-8 w-8 rounded-lg bg-linear-to-br from-brand-500 to-brand-700 flex items-center justify-center shadow-xs">
           <span className="text-white font-bold text-sm">R</span>
         </div>
         <div className="flex-1 min-w-0">
@@ -87,7 +89,7 @@ export function Sidebar() {
               <item.icon className="h-5 w-5" />
               <span className="flex-1">{item.name}</span>
               {item.shortcut && (
-                <kbd className="hidden md:inline-flex h-5 min-w-[20px] items-center justify-center rounded border border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-700 px-1 text-[10px] font-mono text-gray-400">
+                <kbd className="hidden md:inline-flex h-5 min-w-[20px] items-center justify-center rounded-sm border border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-700 px-1 text-[10px] font-mono text-gray-400">
                   {item.shortcut}
                 </kbd>
               )}
@@ -109,7 +111,7 @@ export function Sidebar() {
             darkMode ? 'bg-brand-600' : 'bg-gray-300'
           )}>
             <div className={cn(
-              'absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-transform',
+              'absolute top-0.5 h-4 w-4 rounded-full bg-white shadow-sm transition-transform',
               darkMode ? 'translate-x-4' : 'translate-x-0.5'
             )} />
           </div>
@@ -138,7 +140,7 @@ export function Sidebar() {
       {/* Mobile hamburger button */}
       <button
         onClick={() => setMobileOpen(true)}
-        className="fixed top-4 left-4 z-40 md:hidden rounded-lg bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 p-2 shadow-sm"
+        className="fixed top-4 left-4 z-40 md:hidden rounded-lg bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 p-2 shadow-xs"
       >
         <svg className="h-5 w-5 text-gray-600 dark:text-gray-300" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
           <path strokeLinecap="round" strokeLinejoin="round" d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25h16.5" />

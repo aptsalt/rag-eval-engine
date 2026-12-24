@@ -37,6 +37,8 @@ export default function TestSetsPage() {
   }, []);
 
   useEffect(() => {
+    // Fetch on mount: state is only set after the requests resolve.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     loadData();
   }, [loadData]);
 
@@ -132,7 +134,7 @@ export default function TestSetsPage() {
                 value={newName}
                 onChange={(e) => setNewName(e.target.value)}
                 placeholder="e.g., baseline-v1"
-                className="w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 px-3 py-2 text-sm dark:text-white focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
+                className="w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 px-3 py-2 text-sm dark:text-white focus:border-brand-500 focus:outline-hidden focus:ring-1 focus:ring-brand-500"
               />
             </div>
             <div>
@@ -140,7 +142,7 @@ export default function TestSetsPage() {
               <select
                 value={newCollection}
                 onChange={(e) => setNewCollection(e.target.value)}
-                className="w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 px-3 py-2 text-sm dark:text-white focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
+                className="w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 px-3 py-2 text-sm dark:text-white focus:border-brand-500 focus:outline-hidden focus:ring-1 focus:ring-brand-500"
               >
                 {collections.length === 0 && <option value="documents">documents</option>}
                 {collections.map((col) => (

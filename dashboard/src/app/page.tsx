@@ -250,7 +250,7 @@ export default function QueryPlayground() {
               <select
                 value={selectedCollection}
                 onChange={(e) => setSelectedCollection(e.target.value)}
-                className="w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 px-2.5 py-1.5 text-sm dark:text-white focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
+                className="w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 px-2.5 py-1.5 text-sm dark:text-white focus:border-brand-500 focus:outline-hidden focus:ring-1 focus:ring-brand-500"
               >
                 {collections.length === 0 && <option value="documents">documents</option>}
                 {collections.map((col) => (
@@ -265,7 +265,7 @@ export default function QueryPlayground() {
               <select
                 value={selectedModel}
                 onChange={(e) => setSelectedModel(e.target.value)}
-                className="w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 px-2.5 py-1.5 text-sm dark:text-white focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
+                className="w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 px-2.5 py-1.5 text-sm dark:text-white focus:border-brand-500 focus:outline-hidden focus:ring-1 focus:ring-brand-500"
               >
                 {models.map((m) => (
                   <option key={m.name} value={m.name}>{m.name}</option>
@@ -324,7 +324,7 @@ export default function QueryPlayground() {
         {messages.length === 0 && (
           <div className="flex h-full items-center justify-center">
             <div className="text-center max-w-lg">
-              <div className="mx-auto h-14 w-14 rounded-2xl bg-gradient-to-br from-brand-500 to-brand-700 flex items-center justify-center shadow-lg shadow-brand-500/20">
+              <div className="mx-auto h-14 w-14 rounded-2xl bg-linear-to-br from-brand-500 to-brand-700 flex items-center justify-center shadow-lg shadow-brand-500/20">
                 <svg className="h-7 w-7 text-white" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
                   <path strokeLinecap="round" strokeLinejoin="round" d="M9.813 15.904 9 18.75l-.813-2.846a4.5 4.5 0 0 0-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 0 0 3.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 0 0 3.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 0 0-3.09 3.09ZM18.259 8.715 18 9.75l-.259-1.035a3.375 3.375 0 0 0-2.455-2.456L14.25 6l1.036-.259a3.375 3.375 0 0 0 2.455-2.456L18 2.25l.259 1.035a3.375 3.375 0 0 0 2.455 2.456L21.75 6l-1.036.259a3.375 3.375 0 0 0-2.455 2.456ZM16.894 20.567 16.5 21.75l-.394-1.183a2.25 2.25 0 0 0-1.423-1.423L13.5 18.75l1.183-.394a2.25 2.25 0 0 0 1.423-1.423l.394-1.183.394 1.183a2.25 2.25 0 0 0 1.423 1.423l1.183.394-1.183.394a2.25 2.25 0 0 0-1.423 1.423Z" />
                 </svg>
@@ -353,7 +353,7 @@ export default function QueryPlayground() {
           {messages.map((msg, i) => (
             <div key={i} className={cn('flex gap-4', msg.role === 'user' ? 'justify-end' : '')}>
               {msg.role === 'assistant' && (
-                <div className="h-8 w-8 shrink-0 rounded-full bg-gradient-to-br from-brand-500 to-brand-700 flex items-center justify-center">
+                <div className="h-8 w-8 shrink-0 rounded-full bg-linear-to-br from-brand-500 to-brand-700 flex items-center justify-center">
                   <span className="text-white text-xs font-bold">AI</span>
                 </div>
               )}
@@ -439,7 +439,7 @@ export default function QueryPlayground() {
           ))}
           {loading && !messages.some((m) => m.streaming) && (
             <div className="flex gap-4">
-              <div className="h-8 w-8 shrink-0 rounded-full bg-gradient-to-br from-brand-500 to-brand-700 flex items-center justify-center">
+              <div className="h-8 w-8 shrink-0 rounded-full bg-linear-to-br from-brand-500 to-brand-700 flex items-center justify-center">
                 <span className="text-white text-xs font-bold">AI</span>
               </div>
               <div className="rounded-2xl bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 px-4 py-3">
@@ -466,7 +466,7 @@ export default function QueryPlayground() {
               placeholder="Ask a question about your documents... (Ctrl+K to focus)"
               disabled={loading}
               rows={1}
-              className="w-full resize-none rounded-xl border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-4 py-3 pr-12 text-sm dark:text-white focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500 disabled:opacity-50 placeholder:text-gray-400"
+              className="w-full resize-none rounded-xl border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-4 py-3 pr-12 text-sm dark:text-white focus:border-brand-500 focus:outline-hidden focus:ring-1 focus:ring-brand-500 disabled:opacity-50 placeholder:text-gray-400"
             />
             <div className="absolute bottom-1.5 right-2 text-[10px] text-gray-400 pointer-events-none">
               Enter to send
@@ -475,7 +475,7 @@ export default function QueryPlayground() {
           <button
             type="submit"
             disabled={loading || !input.trim()}
-            className="rounded-xl bg-brand-600 px-6 py-3 text-sm font-medium text-white hover:bg-brand-700 focus:outline-none focus:ring-2 focus:ring-brand-500 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+            className="rounded-xl bg-brand-600 px-6 py-3 text-sm font-medium text-white hover:bg-brand-700 focus:outline-hidden focus:ring-2 focus:ring-brand-500 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
           >
             <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor">
               <path strokeLinecap="round" strokeLinejoin="round" d="M6 12 3.269 3.125A59.769 59.769 0 0 1 21.485 12 59.768 59.768 0 0 1 3.27 20.875L5.999 12Zm0 0h7.5" />

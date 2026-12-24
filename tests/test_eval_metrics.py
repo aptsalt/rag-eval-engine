@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-import pytest
-
 from src.evaluation.metrics import (
     _heuristic_faithfulness,
     _heuristic_hallucination,

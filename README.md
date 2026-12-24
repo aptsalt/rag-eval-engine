@@ -1,7 +1,7 @@
 <p align="center">
   <h1 align="center">RAG Eval Engine</h1>
   <p align="center">
-    Production-grade Retrieval-Augmented Generation with built-in evaluation harness
+    Retrieval-Augmented Generation with a built-in evaluation harness
   </p>
 </p>
 
@@ -16,12 +16,12 @@
 
 <p align="center">
   <img src="https://img.shields.io/badge/python-3.12+-blue?logo=python&logoColor=white" alt="Python 3.12+" />
-  <img src="https://img.shields.io/badge/Next.js-14-black?logo=next.js&logoColor=white" alt="Next.js 14" />
-  <img src="https://img.shields.io/badge/FastAPI-0.115+-009688?logo=fastapi&logoColor=white" alt="FastAPI" />
+  <img src="https://img.shields.io/badge/Next.js-16-black?logo=next.js&logoColor=white" alt="Next.js 16" />
+  <img src="https://img.shields.io/badge/FastAPI-0.168+-009688?logo=fastapi&logoColor=white" alt="FastAPI" />
   <img src="https://img.shields.io/badge/Qdrant-Vector_DB-dc382c?logo=qdrant&logoColor=white" alt="Qdrant" />
   <img src="https://img.shields.io/badge/Ollama-LLM-000000?logo=ollama&logoColor=white" alt="Ollama" />
   <img src="https://img.shields.io/badge/TypeScript-strict-3178c6?logo=typescript&logoColor=white" alt="TypeScript" />
-  <img src="https://img.shields.io/badge/tests-68_passing-brightgreen" alt="Tests" />
+  <a href="https://github.com/aptsalt/rag-eval-engine/actions/workflows/ci.yml"><img src="https://github.com/aptsalt/rag-eval-engine/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
   <img src="https://img.shields.io/badge/license-MIT-green" alt="License" />
 </p>
 
@@ -29,11 +29,13 @@
 
 ## What is this?
 
-RAG Eval Engine is a **complete RAG system** that doesn't just answer questions — it continuously **measures how well it answers them**. Every query runs through a full evaluation pipeline that scores faithfulness, relevance, and hallucination rate, giving you real-time visibility into your RAG quality.
+RAG Eval Engine is a RAG system that doesn't just answer questions — it can also **score how well it answers them**. Non-streaming queries and batch test-set runs are judged by an LLM for faithfulness and relevance (and more in batch mode), stored in SQLite and charted in the dashboard.
 
 **The problem:** Most RAG systems are black boxes. You stuff documents in, get answers out, and hope they're good.
 
-**The solution:** Build evaluation into the pipeline itself. Every query gets scored. Every metric is tracked over time. You can see exactly when quality degrades and why.
+**The solution:** Build evaluation into the pipeline itself.
+
+> Streaming queries (`"stream": true`, the dashboard's default mode) are **not** scored, cached or logged. Switch the Query page to non-streaming to record metrics.
 
 ---
 
@@ -42,7 +44,7 @@ RAG Eval Engine is a **complete RAG system** that doesn't just answer questions 
 ### Hybrid Retrieval
 - **Vector search** via Qdrant (cosine similarity)
 - **Sparse search** via BM25 keyword matching
-- **Reciprocal Rank Fusion** merges both with configurable alpha weighting
+- **Weighted Reciprocal Rank Fusion** (k=60) merges both rankings; `alpha` sets the vector/BM25 weight
 - Tune the balance between semantic understanding and keyword precision
 
 ### Document Ingestion
@@ -53,17 +55,18 @@ RAG Eval Engine is a **complete RAG system** that doesn't just answer questions 
 
 ### Semantic Query Cache (FACT Pattern)
 - **Embedding-based** similarity matching on Qdrant `_query_cache` collection
-- Configurable threshold (default 0.95) and TTL (default 1 hour)
+- Configurable threshold (default 0.95) and TTL (default 1 hour); non-streaming queries only
 - Cache hit tracking with latency savings dashboard
-- Sub-100ms responses on cache hits
+- A hit skips retrieval, generation and judging
 
 ### Multi-Provider LLM Routing
 - **Ollama-first** (qwen2.5-coder, llama3, mistral, deepseek, etc.)
-- **OpenAI** (gpt-4o, gpt-4o-mini, o1, o3-mini)
-- **Anthropic** (claude-3.5-sonnet, claude-3-opus) via httpx — no SDK dependency
+- **OpenAI** (`gpt-*`, `o1*`, `o3*`) when `RAG_OPENAI_API_KEY` is set
+- **Anthropic** (`claude-*`) via httpx when `RAG_ANTHROPIC_API_KEY` is set
 - Automatic routing: `claude-*` → Anthropic, `gpt-*` → OpenAI, else → Ollama
-- **Per-query cost tracking** with token-based calculation
+- **Per-query cost estimate** from a static price table (approximate: see Known limitations)
 - **Streaming SSE** for all three providers
+- The dashboard model picker lists local Ollama models; cloud models are selected through the API
 - Context window management with token budgeting
 
 ### MCP Server
@@ -72,8 +75,8 @@ RAG Eval Engine is a **complete RAG system** that doesn't just answer questions 
 - JSON-RPC 2.0 over stdio (standard MCP transport)
 - Zero-config registration via `mcp-config.json`
 
-### Adaptive Retrieval (Self-Learning)
-- **Auto-tune** alpha and top-k based on historical eval scores
+### Adaptive Retrieval
+- **Auto-tune** (opt in with `"auto_tune": true`) picks alpha and top-k from historical eval scores
 - Correlates retrieval parameters with faithfulness + relevance
 - Bins alpha values and selects optimal configuration per collection
 - Minimum 10 queries before tuning activates
@@ -85,9 +88,11 @@ RAG Eval Engine is a **complete RAG system** that doesn't just answer questions 
 | **Relevance** | Does the answer address the question? | LLM-as-judge |
 | **Hallucination Rate** | What fraction of claims are ungrounded? | LLM-as-judge |
 | **Context Precision** | Are retrieved chunks actually relevant? | Heuristic |
-| **Context Recall** | Did we retrieve all necessary info? | LLM-as-judge (with ground truth) |
+| **Context Recall** | Did we retrieve all necessary info? | LLM-as-judge (needs ground truth) |
 
-- **Inline eval** on every query (lightweight mode) or full batch eval on test datasets
+- Four metrics use an LLM judge (the same model that generated the answer); context precision is word overlap
+- **Lightweight mode** (default for queries) computes faithfulness and relevance only; the other fields are recorded as 0
+- Batch eval on test sets computes the full set
 - **Heuristic fallbacks** when LLM judge is unavailable
 - All results stored in SQLite with timestamps for time-series analysis
 - **Auto-generate** test questions from your documents
@@ -190,19 +195,16 @@ Add to your `.claude/settings.json` or project `.mcp.json`:
 
 | Layer | Technology |
 |---|---|
-| **API** | FastAPI, Pydantic v2, Python 3.12+ |
-| **Embeddings** | sentence-transformers (local), OpenAI (optional) |
-| **Vector DB** | Qdrant |
+| **API** | FastAPI 0.168+, Pydantic 2, Python 3.12+ (CI: 3.12 and 3.14) |
+| **Embeddings** | sentence-transformers 6 (local), OpenAI (optional) |
+| **Vector DB** | Qdrant (client 1.21+) |
 | **Sparse Search** | BM25 via rank-bm25 |
-| **LLM** | Ollama (primary), OpenAI, Anthropic |
-| **Documents** | PyMuPDF (PDF), python-docx (DOCX), plain text |
-| **Evaluation** | LLM-as-judge metrics + heuristic fallbacks |
-| **Caching** | Semantic query cache via Qdrant (FACT pattern) |
-| **Database** | SQLite (WAL mode) for metrics + cache stats |
-| **Dashboard** | Next.js 14, Tailwind CSS, Recharts |
-| **Type Safety** | TypeScript strict + Pyright strict |
+| **LLM** | Ollama (primary), OpenAI SDK 3, Anthropic over httpx |
+| **Documents** | PyMuPDF 2 (PDF; AGPL or commercial licence), python-docx, plain text |
+| **Database** | SQLite (WAL mode) for metrics and cache stats |
+| **Dashboard** | Next.js 16, React 19, Tailwind CSS 4, Recharts 3, TypeScript 6.0 |
+| **Checks** | Ruff, Pyright strict, pytest, ESLint 9 |
 | **Containers** | Docker Compose (Qdrant + API + Dashboard) |
-| **CI** | GitHub Actions (lint, type check, test, build) |
 
 ---
 
@@ -211,7 +213,7 @@ Add to your `.claude/settings.json` or project `.mcp.json`:
 ### Prerequisites
 
 - Python 3.12+
-- Node.js 20+
+- Node.js 22.12+ (`.nvmrc` pins 26)
 - [Ollama](https://ollama.com) running locally
 - [Qdrant](https://qdrant.tech) running locally (or via Docker)
 
@@ -228,6 +230,7 @@ ollama pull qwen2.5-coder:14b
 ### 2. Start the API
 
 ```bash
+python -m venv .venv && source .venv/bin/activate
 cp .env.example .env  # edit as needed
 pip install -e ".[dev]"
 uvicorn src.main:app --reload --port 8000
@@ -237,7 +240,7 @@ uvicorn src.main:app --reload --port 8000
 
 ```bash
 cd dashboard
-npm install
+npm ci
 npm run dev
 ```
 
@@ -249,7 +252,7 @@ Open **http://localhost:3000**
 docker compose up -d
 ```
 
-This starts Qdrant, the API, and the dashboard with health checks and resource limits. Ollama must be running on the host.
+This starts Qdrant, the API, and the dashboard with health checks and resource limits. Ollama must be running on the host; on Linux, `host.docker.internal` needs an `extra_hosts` entry. The Compose file does not forward cloud API keys to the API container.
 
 ---
 
@@ -273,6 +276,7 @@ This starts Qdrant, the API, and the dashboard with health checks and resource l
 | `GET` | `/api/retrieval/optimal-params` | Auto-tuned alpha and top-k recommendation |
 | `POST` | `/api/test-sets` | Create a test Q&A set |
 | `GET` | `/api/test-sets` | List test sets |
+| `GET` | `/api/test-sets/{id}` | Get one test set |
 | `DELETE` | `/api/test-sets/{id}` | Delete a test set |
 | `POST` | `/api/test-sets/auto-generate` | Auto-generate test questions from documents |
 | `POST` | `/api/evaluate/batch` | Run batch evaluation on a test set |
@@ -305,7 +309,7 @@ RAG_HYBRID_ALPHA=0.7                       # 0=pure BM25, 1=pure vector
 RAG_DEFAULT_TOP_K=5                        # chunks to retrieve
 
 # Evaluation
-RAG_EVAL_ON_QUERY=true                     # evaluate every query
+RAG_EVAL_ON_QUERY=true                     # reported only; use the request's "evaluate" flag
 RAG_EVAL_LIGHTWEIGHT=true                  # only faithfulness+relevance per query
 
 # Cache
@@ -314,8 +318,8 @@ RAG_CACHE_THRESHOLD=0.95                   # similarity threshold for cache hits
 RAG_CACHE_TTL_SECONDS=3600                 # cache entry time-to-live
 
 # Cloud LLM (optional)
-OPENAI_API_KEY=sk-...                      # enables gpt-4o, gpt-4o-mini
-ANTHROPIC_API_KEY=sk-ant-...               # enables claude-3.5-sonnet, claude-3-opus
+RAG_OPENAI_API_KEY=sk-...                  # enables gpt-* / o1* / o3*
+RAG_ANTHROPIC_API_KEY=sk-ant-...           # enables claude-*
 ```
 
 ---
@@ -354,7 +358,7 @@ rag-eval-engine/
 │   │   └── evaluate.py            # /api/evaluate, /api/metrics, /api/test-sets
 │   └── db/
 │       └── models.py              # SQLite schema + migrations
-├── dashboard/                     # Next.js 14 App Router
+├── dashboard/                     # Next.js App Router
 │   └── src/
 │       ├── app/
 │       │   ├── page.tsx           # Query Playground (streaming + eval + cache)
@@ -370,7 +374,7 @@ rag-eval-engine/
 │       └── lib/
 │           ├── api.ts             # Type-safe API client
 │           └── utils.ts           # Formatting utilities
-├── tests/                         # 68 tests
+├── tests/                         # 68 pytest cases
 ├── eval_datasets/                 # Sample Q&A pairs
 ├── sample_docs/                   # Sample PDFs for testing
 ├── mcp-config.json                # MCP server registration config
@@ -386,14 +390,29 @@ rag-eval-engine/
 
 ```bash
 pip install -e ".[dev]"
+ruff check src/ tests/
+pyright src/
 pytest tests/ -v
+
+cd dashboard && npm run lint && npm run typecheck && npm run build
 ```
 
-**68 tests** covering:
-- Chunking strategies (fixed, recursive, semantic) — 24 tests
-- BM25 indexing and Reciprocal Rank Fusion — 15 tests
-- Eval metric scoring and heuristics — 21 tests
-- API endpoint integration — 8 tests
+**68 test cases** (`pytest`):
+- Chunking strategies (fixed, recursive, semantic) — 24
+- BM25 indexing and Reciprocal Rank Fusion — 15
+- Eval score parsing and heuristics — 21
+- API endpoints — 8
+
+They do not call an LLM, Qdrant or an embedding model. The dashboard has no tests.
+
+---
+
+## Known limitations
+
+- Streaming queries skip evaluation, caching, logging and auto-tune.
+- The cost estimate prices `gpt-4o-mini` and `o1-mini` at the larger model's rate (prefix match), and counts all pipeline tokens as input tokens. Judge calls are not counted.
+- `RAG_EVAL_ON_QUERY` and `use_reranker` are reported by `/api/settings` but have no effect.
+- The API has no authentication.
 
 ---
 
@@ -401,9 +420,9 @@ pytest tests/ -v
 
 1. **Ollama-first**: Designed for local LLMs. No API keys needed to get started. Cloud providers are optional.
 2. **Hybrid retrieval**: Pure vector search misses keyword matches. Pure BM25 misses semantic meaning. RRF gives you both.
-3. **Eval built-in**: Not a separate tool or pipeline. Every query optionally gets scored in-line.
-4. **Semantic caching**: Embedding-based cache catches semantically similar queries, not just exact matches. Sub-100ms responses on hits.
-5. **Self-learning retrieval**: The system correlates retrieval parameters with eval scores and auto-tunes alpha/top-k over time.
+3. **Eval built-in**: Not a separate tool or pipeline. Non-streaming queries can be scored in-line.
+4. **Semantic caching**: An embedding-based cache catches semantically similar queries, not just exact matches.
+5. **Adaptive retrieval**: Retrieval parameters are correlated with eval scores to suggest alpha/top-k.
 6. **SQLite for metrics**: Zero-config, WAL mode for concurrent access. Metrics are a write-heavy append-only workload — perfect for SQLite.
 7. **Heuristic fallbacks**: When the LLM judge is slow or unavailable, word-overlap heuristics provide approximate scores.
 8. **MCP integration**: Expose your knowledge base as tools for AI coding assistants via the Model Context Protocol.

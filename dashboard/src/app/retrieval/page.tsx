@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { api, type Collection, type OptimalParams } from '@/lib/api';
-import { cn, formatNumber } from '@/lib/utils';
+import { cn } from '@/lib/utils';
 
 interface RetrievalResult {
   text: string;
@@ -110,7 +110,7 @@ export default function RetrievalExplorer() {
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Enter a search query to test retrieval..."
-              className="w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 px-4 py-2.5 text-sm dark:text-white focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
+              className="w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 px-4 py-2.5 text-sm dark:text-white focus:border-brand-500 focus:outline-hidden focus:ring-1 focus:ring-brand-500"
             />
           </div>
 
@@ -120,7 +120,7 @@ export default function RetrievalExplorer() {
               <select
                 value={selectedCollection}
                 onChange={(e) => setSelectedCollection(e.target.value)}
-                className="w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 px-3 py-1.5 text-sm dark:text-white focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
+                className="w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 px-3 py-1.5 text-sm dark:text-white focus:border-brand-500 focus:outline-hidden focus:ring-1 focus:ring-brand-500"
               >
                 {collections.length === 0 && <option value="documents">documents</option>}
                 {collections.map((col) => (
@@ -249,7 +249,7 @@ export default function RetrievalExplorer() {
                     {/* Score bar */}
                     <div className="h-1.5 w-full rounded-full bg-gray-100 dark:bg-gray-700 mb-3 overflow-hidden">
                       <div
-                        className="h-full rounded-full bg-gradient-to-r from-brand-400 to-brand-600 transition-all"
+                        className="h-full rounded-full bg-linear-to-r from-brand-400 to-brand-600 transition-all"
                         style={{ width: `${(result.score / maxScore) * 100}%` }}
                       />
                     </div>

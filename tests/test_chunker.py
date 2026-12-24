@@ -3,11 +3,9 @@ from __future__ import annotations
 import pytest
 
 from src.ingestion.chunker import (
-    ChunkingStrategy,
     chunk_text,
     count_tokens,
 )
-
 
 SAMPLE_TEXT = """Machine learning is a subset of artificial intelligence that focuses on building systems that learn from data.
 Instead of being explicitly programmed, these systems improve their performance on a specific task over time.

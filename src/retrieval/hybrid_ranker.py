@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from typing import Any
 
 from src.config import settings
 from src.retrieval.sparse_search import SparseResult, sparse_search
@@ -46,7 +47,7 @@ def reciprocal_rank_fusion(
     top_k: int = 5,
     rrf_k: int = 60,
 ) -> list[RankedResult]:
-    scores: dict[str, dict[str, float | str | int | dict[str, str | int | float]]] = {}
+    scores: dict[str, dict[str, Any]] = {}
 
     for rank, result in enumerate(vector_results):
         key = _result_key(result.text)
@@ -61,8 +62,8 @@ def reciprocal_rank_fusion(
                 "chunk_index": result.chunk_index,
                 "metadata": result.metadata,
             }
-        scores[key]["vector_rrf"] = rrf_score  # type: ignore[assignment]
-        scores[key]["vector_score"] = result.score  # type: ignore[assignment]
+        scores[key]["vector_rrf"] = rrf_score
+        scores[key]["vector_score"] = result.score
 
     for rank, result in enumerate(sparse_results):
         key = _result_key(result.text)
@@ -77,8 +78,8 @@ def reciprocal_rank_fusion(
                 "chunk_index": result.chunk_index,
                 "metadata": result.metadata,
             }
-        scores[key]["sparse_rrf"] = rrf_score  # type: ignore[assignment]
-        scores[key]["sparse_score"] = result.score  # type: ignore[assignment]
+        scores[key]["sparse_rrf"] = rrf_score
+        scores[key]["sparse_score"] = result.score
 
     ranked: list[RankedResult] = []
     for _, data in scores.items():
@@ -92,7 +93,7 @@ def reciprocal_rank_fusion(
             vector_score=float(data["vector_score"]),
             sparse_score=float(data["sparse_score"]),
             chunk_index=int(data["chunk_index"]),
-            metadata=data["metadata"] if isinstance(data["metadata"], dict) else {},  # type: ignore[arg-type]
+            metadata=data["metadata"] if isinstance(data["metadata"], dict) else {},
         ))
 
     ranked.sort(key=lambda r: r.score, reverse=True)
