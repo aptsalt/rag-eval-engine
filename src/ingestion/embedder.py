@@ -162,7 +162,7 @@ def get_collection_info(collection_name: str) -> dict[str, int]:
     try:
         info = client.get_collection(collection_name=collection_name)
         return {
-            "vectors_count": info.vectors_count or 0,
+            "vectors_count": info.points_count or 0,
             "points_count": info.points_count or 0,
         }
     except Exception:
