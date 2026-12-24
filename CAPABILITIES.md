@@ -46,7 +46,7 @@
 └────────┘└──────┘└──────┘└──────┘└────────┘
 ```
 
-**What it is:** A complete RAG system where every query is scored for quality in real-time. Not just retrieval and generation — continuous measurement of faithfulness, relevance, and hallucination rate.
+**What it is:** A RAG system where non-streaming queries and batch runs are scored for quality. Streaming queries are not scored.
 
 **What makes it different:** Most RAG systems are black boxes. This one has evaluation baked into the pipeline. You can see exactly when quality degrades, which retrieval parameters produce the best results, and how much each query costs.
 
@@ -131,7 +131,7 @@ Takes raw files (PDF, DOCX, TXT, Markdown, 15+ code formats), splits them into s
 
 | Format | Library | Metadata |
 |--------|---------|----------|
-| PDF | PyMuPDF (fitz) | page_count, per-page text |
+| PDF | PyMuPDF | page_count, per-page text |
 | DOCX | python-docx | paragraph_count |
 | Text/MD | Built-in | encoding detection |
 | Code (.py, .ts, .rs, .go, etc.) | Built-in | language, source path |
@@ -273,7 +273,7 @@ Every lookup records a hit or miss in SQLite's `cache_stats` table with the save
 
 - **Caching architecture** — Semantic similarity cache (not just hash-based)
 - **The FACT pattern** — Fetch-And-Cache-Together, used in production RAG systems
-- **Performance optimization** — Sub-100ms responses on cache hits vs 5-15s full pipeline
+- **Performance optimization** — a cache hit skips retrieval, generation and judging
 - **Observability** — Hit/miss tracking with latency savings metrics
 
 ---
@@ -282,7 +282,7 @@ Every lookup records a hit or miss in SQLite's `cache_stats` table with the save
 
 ### What it does
 
-Every query gets scored for quality. Not as an afterthought — evaluation runs inline as part of the query pipeline. Five metrics measure whether the answer is grounded, relevant, and free of hallucinations.
+Evaluation runs inline in the non-streaming query pipeline and in batch runs. There are five metrics: four use an LLM judge, and context precision is a word-overlap heuristic.
 
 ### Five metrics (`src/evaluation/metrics.py`)
 
@@ -296,7 +296,7 @@ Every query gets scored for quality. Not as an afterthought — evaluation runs 
 
 ### LLM-as-judge approach
 
-Each metric sends a targeted prompt to the LLM asking it to rate the output on a 0.0–1.0 scale with specific guidance:
+Each LLM-judged metric sends a targeted prompt to the LLM asking it to rate the output on a 0.0–1.0 scale with specific guidance:
 
 ```
 "Rate faithfulness from 0.0 to 1.0:
@@ -323,7 +323,7 @@ score = len(overlap) / len(answer_words)
 
 | Mode | Metrics computed | Use case |
 |------|-----------------|----------|
-| **Lightweight** (default) | Faithfulness + Relevance only | Every query in real-time |
+| **Lightweight** (default) | Faithfulness + Relevance only | Non-streaming queries |
 | **Full** | All 5 metrics | Batch evaluation on test sets |
 
 ### Batch evaluation (`src/evaluation/eval_pipeline.py`)
@@ -385,7 +385,7 @@ This creates a **feedback loop** — the system continuously improves its retrie
 
 ### Skills demonstrated
 
-- **Self-learning systems** — Feedback loop between evaluation and retrieval
+- **Feedback loops** — Feedback loop between evaluation and retrieval
 - **Statistical analysis** — Binned histogram approach for parameter optimization
 - **Production ML patterns** — Minimum sample requirements, lookback windows
 - **Incremental improvement** — System gets better with usage, no manual tuning
@@ -521,7 +521,7 @@ Exposes the entire RAG system as **Model Context Protocol** tools, letting Claud
 
 ### Skills demonstrated
 
-- **Full-stack development** — Next.js 14 App Router + TypeScript strict
+- **Full-stack development** — Next.js 16 App Router + TypeScript strict
 - **Real-time UI** — SSE streaming with incremental rendering
 - **Data visualization** — Recharts (area, bar, line charts)
 - **Component architecture** — Reusable toast, skeleton, sidebar components
@@ -612,14 +612,14 @@ Triggers on push to main and all pull requests.
 | **Information retrieval** | Hybrid search, BM25, cosine similarity, rank fusion |
 | **LLM integration** | 3 providers, streaming, cost tracking, prompt engineering |
 | **Evaluation methodology** | 5 metrics, LLM-as-judge, heuristic fallbacks |
-| **Self-learning systems** | Adaptive retrieval parameter optimization |
+| **Feedback loops** | Adaptive retrieval parameter optimization |
 | **Embedding models** | Local (sentence-transformers) + cloud (OpenAI) |
 
 ### Frontend Engineering
 
 | Skill | Where it's demonstrated |
 |-------|------------------------|
-| **Next.js 14** | App Router, server components, client components |
+| **Next.js 16** | App Router, client components |
 | **TypeScript strict** | Type-safe API client, interfaces, generics |
 | **Real-time streaming** | SSE handling with incremental DOM updates |
 | **Data visualization** | Recharts: area, bar, line charts with time series |
@@ -657,14 +657,14 @@ Triggers on push to main and all pull requests.
 |--------|-------|
 | Python source files | 15 modules across 7 packages |
 | TypeScript source files | 10 components + pages |
-| API endpoints | 20 |
+| API endpoints | 21 |
 | MCP tools | 5 |
 | Eval metrics | 5 |
 | Chunking strategies | 3 |
 | LLM providers | 3 (Ollama, OpenAI, Anthropic) |
 | Embedding models | 3 (MiniLM, BGE, OpenAI) |
 | Dashboard pages | 6 |
-| Database tables | 8 |
+| Database tables | 7 |
 | Tests | 68 |
 | Supported file types | 20+ (PDF, DOCX, TXT, MD, 15+ code formats) |
 | Docker services | 3 (Qdrant, API, Dashboard) |
