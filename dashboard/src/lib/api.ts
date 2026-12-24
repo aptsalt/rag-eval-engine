@@ -1,10 +1,19 @@
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
 
+export const API_KEY_STORAGE = 'ragApiKey';
+
+// Only needed when the API runs with RAG_API_KEY set.
+function authHeaders(): Record<string, string> {
+  const key = typeof window === 'undefined' ? null : window.localStorage.getItem(API_KEY_STORAGE);
+  return key ? { Authorization: `Bearer ${key}` } : {};
+}
+
 async function fetchAPI<T>(path: string, options?: RequestInit): Promise<T> {
   const response = await fetch(`${API_BASE}${path}`, {
     ...options,
     headers: {
       'Content-Type': 'application/json',
+      ...authHeaders(),
       ...options?.headers,
     },
   });
@@ -219,7 +228,7 @@ export const api = {
 
     const response = await fetch(
       `${API_BASE}/api/ingest?${params.toString()}`,
-      { method: 'POST', body: formData },
+      { method: 'POST', body: formData, headers: authHeaders() },
     );
 
     if (!response.ok) {
@@ -258,7 +267,7 @@ export const api = {
   }) => {
     return fetch(`${API_BASE}/api/query`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', ...authHeaders() },
       body: JSON.stringify({ ...params, stream: true }),
     });
   },

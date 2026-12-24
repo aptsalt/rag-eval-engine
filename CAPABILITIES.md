@@ -46,7 +46,7 @@
 └────────┘└──────┘└──────┘└──────┘└────────┘
 ```
 
-**What it is:** A RAG system where non-streaming queries and batch runs are scored for quality. Streaming queries are not scored.
+**What it is:** A RAG system where queries (streamed or not) and batch runs are scored for quality. Streamed queries are scored after the stream finishes.
 
 **What makes it different:** Most RAG systems are black boxes. This one has evaluation baked into the pipeline. You can see exactly when quality degrades, which retrieval parameters produce the best results, and how much each query costs.
 
@@ -226,7 +226,7 @@ Model matching uses case-insensitive substring matching against the cost table.
 
 ### What it does
 
-Caches query results using **embedding similarity** (not just exact string matching). If someone asks "What is machine learning?" and the cache has "Explain ML", it recognizes they're semantically identical and returns the cached result in <100ms instead of running the full pipeline.
+Caches query results using **embedding similarity** (not just exact string matching). If someone asks "What is machine learning?" and the cache has "Explain ML", it recognizes they're semantically identical and returns the cached result instead of running the full pipeline.
 
 ### How it works (`src/caching/query_cache.py`)
 
@@ -258,7 +258,7 @@ Caches query results using **embedding similarity** (not just exact string match
 
 ```python
 hash = SHA256(f"{collection}:{query.strip().lower()}")
-point_id = abs(hash(hash_string)) % (2^63)
+point_id = int(hash[:15], 16)
 ```
 
 ### Statistics tracking
@@ -282,7 +282,7 @@ Every lookup records a hit or miss in SQLite's `cache_stats` table with the save
 
 ### What it does
 
-Evaluation runs inline in the non-streaming query pipeline and in batch runs. There are five metrics: four use an LLM judge, and context precision is a word-overlap heuristic.
+Evaluation runs inline for non-streaming queries and batch runs, and in the background after a streamed answer. There are five metrics: four use an LLM judge, and context precision is a word-overlap heuristic.
 
 ### Five metrics (`src/evaluation/metrics.py`)
 
@@ -323,7 +323,7 @@ score = len(overlap) / len(answer_words)
 
 | Mode | Metrics computed | Use case |
 |------|-----------------|----------|
-| **Lightweight** (default) | Faithfulness + Relevance only | Non-streaming queries |
+| **Lightweight** (default) | Faithfulness + Relevance only | Streamed and non-streaming queries |
 | **Full** | All 5 metrics | Batch evaluation on test sets |
 
 ### Batch evaluation (`src/evaluation/eval_pipeline.py`)
@@ -561,7 +561,7 @@ Exposes the entire RAG system as **Model Context Protocol** tools, letting Claud
 ### CI Pipeline (`.github/workflows/ci.yml`)
 
 ```
-Backend:  ruff lint → pyright type check → pytest (68 tests)
+Backend:  ruff lint → pyright type check → pytest (88 tests)
 Dashboard: next lint → tsc --noEmit → npm run build
 ```
 
@@ -665,7 +665,7 @@ Triggers on push to main and all pull requests.
 | Embedding models | 3 (MiniLM, BGE, OpenAI) |
 | Dashboard pages | 6 |
 | Database tables | 7 |
-| Tests | 68 |
+| Tests | 88 |
 | Supported file types | 20+ (PDF, DOCX, TXT, MD, 15+ code formats) |
 | Docker services | 3 (Qdrant, API, Dashboard) |
 | CI jobs | 2 (backend + dashboard) |

@@ -29,13 +29,15 @@
 
 ## What is this?
 
-RAG Eval Engine is a RAG system that doesn't just answer questions — it can also **score how well it answers them**. Non-streaming queries and batch test-set runs are judged by an LLM for faithfulness and relevance (and more in batch mode), stored in SQLite and charted in the dashboard.
+RAG Eval Engine is a RAG system that doesn't just answer questions — it can also **score how well it answers them**. Queries (streamed or not) and batch test-set runs are judged by an LLM for faithfulness and relevance (and more in batch mode), stored in SQLite and charted in the dashboard.
 
 **The problem:** Most RAG systems are black boxes. You stuff documents in, get answers out, and hope they're good.
 
 **The solution:** Build evaluation into the pipeline itself.
 
-> Streaming queries (`"stream": true`, the dashboard's default mode) are **not** scored, cached or logged. Switch the Query page to non-streaming to record metrics.
+> Streamed queries (`"stream": true`, the dashboard's default mode) are scored, logged and cached after the stream finishes. Their scores appear on the Eval page, not in the chat.
+>
+> **The API is open unless you set `RAG_API_KEY`.** See [API access](#api-access).
 
 ---
 
@@ -55,7 +57,7 @@ RAG Eval Engine is a RAG system that doesn't just answer questions — it can al
 
 ### Semantic Query Cache (FACT Pattern)
 - **Embedding-based** similarity matching on Qdrant `_query_cache` collection
-- Configurable threshold (default 0.95) and TTL (default 1 hour); non-streaming queries only
+- Configurable threshold (default 0.95) and TTL (default 1 hour)
 - Cache hit tracking with latency savings dashboard
 - A hit skips retrieval, generation and judging
 
@@ -252,11 +254,15 @@ Open **http://localhost:3000**
 docker compose up -d
 ```
 
-This starts Qdrant, the API, and the dashboard with health checks and resource limits. Ollama must be running on the host; on Linux, `host.docker.internal` needs an `extra_hosts` entry. The Compose file does not forward cloud API keys to the API container.
+This starts Qdrant, the API, and the dashboard with health checks and resource limits. Ollama must be running on the host. Compose forwards `RAG_API_KEY`, `RAG_OPENAI_API_KEY` and `RAG_ANTHROPIC_API_KEY` from your environment or `.env` to the API container.
 
 ---
 
 ## API Reference
+
+### API access
+
+Without `RAG_API_KEY` the API has no authentication: anyone who can reach it can read, ingest and delete. Set it to require `Authorization: Bearer <key>` or `X-API-Key: <key>` on every route except `/health`. In the dashboard, enter the same key on the Settings page. The MCP server runs in-process and does not use it.
 
 | Method | Path | Description |
 |---|---|---|
@@ -374,7 +380,7 @@ rag-eval-engine/
 │       └── lib/
 │           ├── api.ts             # Type-safe API client
 │           └── utils.ts           # Formatting utilities
-├── tests/                         # 68 pytest cases
+├── tests/                         # 88 pytest cases
 ├── eval_datasets/                 # Sample Q&A pairs
 ├── sample_docs/                   # Sample PDFs for testing
 ├── mcp-config.json                # MCP server registration config
@@ -397,22 +403,24 @@ pytest tests/ -v
 cd dashboard && npm run lint && npm run typecheck && npm run build
 ```
 
-**68 test cases** (`pytest`):
+**88 test cases** (`pytest`):
 - Chunking strategies (fixed, recursive, semantic) — 24
 - BM25 indexing and Reciprocal Rank Fusion — 15
 - Eval score parsing and heuristics — 21
 - API endpoints — 8
+- API key, pricing and streamed-query recording — 20
 
-They do not call an LLM, Qdrant or an embedding model. The dashboard has no tests.
+They use fake models and an in-memory Qdrant; no LLM or embedding model is called. The dashboard has no tests.
 
 ---
 
 ## Known limitations
 
-- Streaming queries skip evaluation, caching, logging and auto-tune.
-- The cost estimate prices `gpt-4o-mini` and `o1-mini` at the larger model's rate (prefix match), and counts all pipeline tokens as input tokens. Judge calls are not counted.
-- `RAG_EVAL_ON_QUERY` and `use_reranker` are reported by `/api/settings` but have no effect.
-- The API has no authentication.
+- Streamed answers carry no usage data, so their token counts and cost are estimated.
+- A stream that fails or is abandoned midway is not recorded.
+- The cost estimate comes from a static price table, and judge calls are not counted.
+- `use_reranker` is reported by `/api/settings` but has no effect.
+- Authentication is a single shared key; there are no users or roles.
 
 ---
 
@@ -431,4 +439,4 @@ They do not call an LLM, Qdrant or an embedding model. The dashboard has no test
 
 ## License
 
-MIT
+The code in this repository is MIT ([LICENSE](LICENSE)). PDF ingestion depends on [PyMuPDF](https://pymupdf.readthedocs.io/en/latest/about.html#license-and-copyright), which is licensed under the **AGPL-3.0** or a commercial licence from Artifex. If you distribute this project, or offer it to others over a network, the AGPL terms apply to that use unless you buy the commercial licence or replace the PDF parser (`src/ingestion/loader.py`).

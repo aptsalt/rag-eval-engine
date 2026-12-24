@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import logging
+import secrets
 import time
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
@@ -8,6 +9,7 @@ from typing import Any
 
 from fastapi import FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 
 from src.config import settings
 from src.db.models import init_db
@@ -55,6 +57,25 @@ app = FastAPI(
     version="1.0.0",
     lifespan=lifespan,
 )
+
+def _has_valid_key(request: Request, expected: str) -> bool:
+    bearer = request.headers.get("authorization", "").removeprefix("Bearer ")
+    supplied = request.headers.get("x-api-key") or bearer
+    return secrets.compare_digest(supplied.encode(), expected.encode())
+
+
+# Registered before CORS so that CORS wraps it and rejections stay readable in the browser.
+@app.middleware("http")
+async def require_api_key(request: Request, call_next: Any) -> Response:
+    if (
+        settings.api_key
+        and request.url.path != "/health"
+        and request.method != "OPTIONS"
+        and not _has_valid_key(request, settings.api_key)
+    ):
+        return JSONResponse({"detail": "Missing or invalid API key"}, status_code=401)
+    return await call_next(request)
+
 
 app.add_middleware(
     CORSMiddleware,

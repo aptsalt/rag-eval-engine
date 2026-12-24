@@ -12,6 +12,9 @@ COST_TABLE: dict[str, tuple[float, float]] = {
     "o1-mini": (3.00, 12.00),
     "o3-mini": (1.10, 4.40),
     # Anthropic
+    "claude-opus-5-6": (4.00, 20.00),
+    "claude-sonnet-5-6": (2.00, 10.00),
+    "claude-haiku-5-5": (0.10, 0.50),
     "claude-3-5-sonnet": (3.00, 15.00),
     "claude-3-5-haiku": (0.80, 4.00),
     "claude-3-opus": (15.00, 75.00),
@@ -23,10 +26,9 @@ COST_TABLE: dict[str, tuple[float, float]] = {
 
 def _match_model(model: str) -> tuple[float, float] | None:
     model_lower = model.lower()
-    for pattern, costs in COST_TABLE.items():
-        if pattern in model_lower:
-            return costs
-    return None
+    # Longest prefix wins, so "gpt-4o-mini" is not priced as "gpt-4o".
+    matches = [name for name in COST_TABLE if model_lower.startswith(name)]
+    return COST_TABLE[max(matches, key=len)] if matches else None
 
 
 def calculate_cost(

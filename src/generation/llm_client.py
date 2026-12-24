@@ -61,6 +61,23 @@ async def generate_stream(
         yield chunk
 
 
+def usage_for_stream(messages: list[dict[str, str]], content: str, model: str) -> LLMResponse:
+    """Token and cost figures for a streamed answer, estimated since the stream carries none."""
+    cloud = (settings.anthropic_api_key and model.startswith("claude")) or (
+        settings.openai_api_key and model.startswith(("gpt", "o1", "o3"))
+    )
+    output_tokens = count_tokens(content)
+    # Matches the plain path: Ollama answers count generated tokens only and are free.
+    input_tokens = count_tokens(str(messages)) if cloud else 0
+    return LLMResponse(
+        content=content,
+        model=model,
+        tokens_used=input_tokens + output_tokens,
+        latency_ms=0.0,
+        cost_usd=calculate_cost(model, input_tokens, output_tokens) if cloud else 0.0,
+    )
+
+
 async def _generate_ollama(
     messages: list[dict[str, str]],
     model: str,

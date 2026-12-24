@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { api, type AppSettings, type HealthStatus, type OllamaModel } from '@/lib/api';
+import { api, API_KEY_STORAGE, type AppSettings, type HealthStatus, type OllamaModel } from '@/lib/api';
 
 export default function SettingsPage() {
   const [settings, setSettings] = useState<AppSettings | null>(null);
@@ -11,20 +11,16 @@ export default function SettingsPage() {
 
   useEffect(() => {
     const load = async () => {
-      try {
-        const [settingsData, healthData, modelsData] = await Promise.all([
-          api.getSettings(),
-          api.health(),
-          api.getModels(),
-        ]);
-        setSettings(settingsData);
-        setHealth(healthData);
-        setModels(modelsData);
-      } catch {
-        // API unavailable
-      } finally {
-        setLoading(false);
-      }
+      // Settled separately: /health stays open when the other routes need an API key.
+      const [settingsData, healthData, modelsData] = await Promise.allSettled([
+        api.getSettings(),
+        api.health(),
+        api.getModels(),
+      ]);
+      if (settingsData.status === 'fulfilled') setSettings(settingsData.value);
+      if (healthData.status === 'fulfilled') setHealth(healthData.value);
+      if (modelsData.status === 'fulfilled') setModels(modelsData.value);
+      setLoading(false);
     };
     load();
   }, []);
@@ -70,6 +66,8 @@ export default function SettingsPage() {
           />
         </div>
       </div>
+
+      <ApiKeyCard />
 
       {/* Available Models */}
       {models.length > 0 && (
@@ -136,6 +134,39 @@ RAG_EVAL_LIGHTWEIGHT=${settings.eval_lightweight}`}
         </>
       )}
     </div>
+  );
+}
+
+function ApiKeyCard() {
+  const [key, setKey] = useState('');
+
+  const save = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (key) window.localStorage.setItem(API_KEY_STORAGE, key);
+    else window.localStorage.removeItem(API_KEY_STORAGE);
+    window.location.reload();
+  };
+
+  return (
+    <form onSubmit={save} className="rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 p-6">
+      <h2 className="text-lg font-semibold text-gray-900 dark:text-white">API Key</h2>
+      <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
+        Needed only when the API runs with RAG_API_KEY. Stored in this browser; save an empty value to remove it.
+      </p>
+      <div className="mt-4 flex gap-3">
+        <input
+          type="password"
+          value={key}
+          onChange={(e) => setKey(e.target.value)}
+          aria-label="API key"
+          autoComplete="off"
+          className="flex-1 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 px-3 py-2 text-sm dark:text-white"
+        />
+        <button type="submit" className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700">
+          Save
+        </button>
+      </div>
+    </form>
   );
 }
 
