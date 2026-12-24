@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-import pytest
-
 from src.retrieval.hybrid_ranker import RankedResult, reciprocal_rank_fusion
 from src.retrieval.sparse_search import BM25Index, SparseResult, _tokenize
 from src.retrieval.vector_search import SearchResult

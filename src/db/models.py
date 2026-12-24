@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import contextlib
 import json
 import time
 from pathlib import Path
@@ -31,10 +32,8 @@ async def init_db() -> None:
             ("alpha", "REAL"),
             ("top_k", "INTEGER"),
         ]:
-            try:
+            with contextlib.suppress(Exception):  # Column already exists
                 await db.execute(f"ALTER TABLE query_log ADD COLUMN {col} {typedef}")
-            except Exception:
-                pass  # Column already exists
         await db.commit()
     finally:
         await db.close()

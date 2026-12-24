@@ -4,7 +4,7 @@ import hashlib
 import json
 import logging
 import time
-from dataclasses import asdict, dataclass
+from dataclasses import dataclass
 from typing import Any
 
 from qdrant_client.models import (
@@ -214,7 +214,8 @@ async def _record_cache_stat(
         try:
             query_hash = _query_hash(query, collection)
             await db.execute(
-                """INSERT INTO cache_stats (id, query_hash, hit_or_miss, saved_latency_ms, created_at)
+                """INSERT INTO cache_stats
+                (id, query_hash, hit_or_miss, saved_latency_ms, created_at)
                 VALUES (?, ?, ?, ?, ?)""",
                 (
                     hashlib.sha256(f"{time.time()}:{query_hash}".encode()).hexdigest()[:16],

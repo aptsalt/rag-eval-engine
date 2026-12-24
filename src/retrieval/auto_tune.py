@@ -31,7 +31,7 @@ async def get_optimal_params(
                LIMIT 500""",
             (collection,),
         )
-        rows = await cursor.fetchall()
+        rows = list(await cursor.fetchall())
 
         if len(rows) < MIN_QUERIES_FOR_TUNING:
             return None, None
@@ -95,7 +95,7 @@ async def get_param_analysis(collection: str) -> dict[str, Any]:
                LIMIT 500""",
             (collection,),
         )
-        rows = await cursor.fetchall()
+        rows = list(await cursor.fetchall())
 
         total = len(rows)
         if total < MIN_QUERIES_FOR_TUNING:

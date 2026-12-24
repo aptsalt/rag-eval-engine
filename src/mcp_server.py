@@ -168,8 +168,12 @@ async def _tool_metrics(args: dict[str, Any]) -> dict[str, Any]:
 
     return {
         "total_queries": len(metrics),
-        "avg_faithfulness": round(sum(faithfulness_vals) / len(faithfulness_vals), 3) if faithfulness_vals else None,
-        "avg_relevance": round(sum(relevance_vals) / len(relevance_vals), 3) if relevance_vals else None,
+        "avg_faithfulness": (
+            round(sum(faithfulness_vals) / len(faithfulness_vals), 3) if faithfulness_vals else None
+        ),
+        "avg_relevance": (
+            round(sum(relevance_vals) / len(relevance_vals), 3) if relevance_vals else None
+        ),
     }
 
 

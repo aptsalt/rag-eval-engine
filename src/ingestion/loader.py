@@ -47,15 +47,15 @@ def load_document(file_path: Path) -> LoadedDocument:
 
 
 def _load_pdf(file_path: Path) -> LoadedDocument:
-    import fitz  # PyMuPDF
+    import pymupdf
 
-    doc = fitz.open(str(file_path))
+    doc = pymupdf.open(str(file_path))
     pages: list[str] = []
     full_text_parts: list[str] = []
 
     for page_num in range(len(doc)):
         page = doc[page_num]
-        text = page.get_text()  # type: ignore[union-attr]
+        text = str(page.get_text())
         cleaned = _clean_text(text)
         if cleaned:
             pages.append(cleaned)
