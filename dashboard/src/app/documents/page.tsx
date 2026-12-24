@@ -4,7 +4,6 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { api, type Collection, type JobStatus } from '@/lib/api';
 import { cn, formatNumber } from '@/lib/utils';
 import { useToast } from '@/components/toast';
-import { SkeletonCard, SkeletonRow } from '@/components/skeleton';
 
 const MAX_FILE_SIZE_MB = 50;
 const MAX_FILES_PER_UPLOAD = 20;
@@ -35,7 +34,6 @@ function getFileTypeInfo(filename: string) {
 export default function DocumentsPage() {
   const { addToast } = useToast();
   const [collections, setCollections] = useState<Collection[]>([]);
-  const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState(false);
   const [dragOver, setDragOver] = useState(false);
   const [collectionName, setCollectionName] = useState('documents');
@@ -53,12 +51,12 @@ export default function DocumentsPage() {
       setCollections(cols);
     } catch {
       // API not available
-    } finally {
-      setLoading(false);
     }
   }, []);
 
   useEffect(() => {
+    // Fetch on mount: state is only set after the request resolves.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     loadCollections();
   }, [loadCollections]);
 
@@ -196,7 +194,7 @@ export default function DocumentsPage() {
               type="text"
               value={collectionName}
               onChange={(e) => setCollectionName(e.target.value)}
-              className="rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 px-3 py-1.5 text-sm dark:text-white focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
+              className="rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 px-3 py-1.5 text-sm dark:text-white focus:border-brand-500 focus:outline-hidden focus:ring-1 focus:ring-brand-500"
               placeholder="Collection name"
             />
           </div>
@@ -205,7 +203,7 @@ export default function DocumentsPage() {
             <select
               value={chunkingStrategy}
               onChange={(e) => setChunkingStrategy(e.target.value)}
-              className="rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 px-3 py-1.5 text-sm dark:text-white focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
+              className="rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 px-3 py-1.5 text-sm dark:text-white focus:border-brand-500 focus:outline-hidden focus:ring-1 focus:ring-brand-500"
             >
               <option value="recursive">Recursive (recommended)</option>
               <option value="fixed">Fixed-size</option>
@@ -299,7 +297,7 @@ export default function DocumentsPage() {
                 return (
                   <li key={index} className="flex items-center justify-between text-xs text-gray-600 dark:text-gray-400 py-1">
                     <div className="flex items-center gap-2">
-                      <span className={cn('rounded px-1.5 py-0.5 text-[10px] font-bold', typeInfo.color)}>
+                      <span className={cn('rounded-sm px-1.5 py-0.5 text-[10px] font-bold', typeInfo.color)}>
                         {typeInfo.icon}
                       </span>
                       <span className="truncate">{file.name}</span>
@@ -439,7 +437,7 @@ function Stat({ label, value }: { label: string; value: string }) {
 }
 
 function StatCard({ label, value, icon }: { label: string; value: string; icon: string }) {
-  const iconMap: Record<string, JSX.Element> = {
+  const iconMap: Record<string, React.JSX.Element> = {
     folder: (
       <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
         <path strokeLinecap="round" strokeLinejoin="round" d="M2.25 12.75V12A2.25 2.25 0 0 1 4.5 9.75h15A2.25 2.25 0 0 1 21.75 12v.75m-8.69-6.44-2.12-2.12a1.5 1.5 0 0 0-1.061-.44H4.5A2.25 2.25 0 0 0 2.25 6v12a2.25 2.25 0 0 0 2.25 2.25h15A2.25 2.25 0 0 0 21.75 18V9a2.25 2.25 0 0 0-2.25-2.25h-5.379a1.5 1.5 0 0 1-1.06-.44Z" />

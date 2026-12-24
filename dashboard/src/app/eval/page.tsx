@@ -2,10 +2,9 @@
 
 import { useState, useEffect } from 'react';
 import { api, type MetricsResponse, type CacheStats, type Collection } from '@/lib/api';
-import { cn, formatMs, formatPercent, scoreBgColor, scoreColor } from '@/lib/utils';
+import { cn, formatMs, formatPercent, scoreColor } from '@/lib/utils';
 import { SkeletonCard, SkeletonChart } from '@/components/skeleton';
 import {
-  LineChart,
   Line,
   XAxis,
   YAxis,
@@ -47,6 +46,8 @@ export default function EvalDashboard() {
   }, []);
 
   useEffect(() => {
+    // Fetch on filter change, then optionally poll.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     loadMetrics();
     if (!autoRefresh) return;
     const interval = setInterval(loadMetrics, 30000);
@@ -131,7 +132,7 @@ export default function EvalDashboard() {
           <select
             value={selectedCollection || ''}
             onChange={(e) => setSelectedCollection(e.target.value || undefined)}
-            className="rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 px-3 py-1.5 text-sm dark:text-white focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
+            className="rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 px-3 py-1.5 text-sm dark:text-white focus:border-brand-500 focus:outline-hidden focus:ring-1 focus:ring-brand-500"
           >
             <option value="">All collections</option>
             {collections.map((col) => (
@@ -248,7 +249,7 @@ export default function EvalDashboard() {
               <YAxis domain={[0, 100]} tick={{ fontSize: 12 }} label={{ value: '%', angle: -90, position: 'insideLeft' }} />
               <Tooltip
                 contentStyle={{ fontSize: 12, borderRadius: 8, background: 'var(--tooltip-bg, #fff)', border: '1px solid #e5e7eb' }}
-                formatter={(value: number) => [`${value.toFixed(1)}%`]}
+                formatter={(value) => [`${Number(value).toFixed(1)}%`]}
               />
               <Legend />
               <Area type="monotone" dataKey="faithfulness" stroke="#16a34a" strokeWidth={2} fill="url(#faithGrad)" name="Faithfulness" />
@@ -270,7 +271,7 @@ export default function EvalDashboard() {
                 <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
                 <XAxis dataKey="index" tick={{ fontSize: 11 }} />
                 <YAxis tick={{ fontSize: 11 }} />
-                <Tooltip contentStyle={{ fontSize: 12, borderRadius: 8 }} formatter={(value: number) => [`${value.toFixed(0)}ms`]} />
+                <Tooltip contentStyle={{ fontSize: 12, borderRadius: 8 }} formatter={(value) => [`${Number(value).toFixed(0)}ms`]} />
                 <Bar dataKey="latency" fill="#0ea5e9" radius={[3, 3, 0, 0]} name="Latency" />
               </BarChart>
             </ResponsiveContainer>
@@ -302,7 +303,7 @@ export default function EvalDashboard() {
                 <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
                 <XAxis dataKey="index" tick={{ fontSize: 11 }} />
                 <YAxis tick={{ fontSize: 11 }} />
-                <Tooltip contentStyle={{ fontSize: 12, borderRadius: 8 }} formatter={(value: number) => [`$${value.toFixed(4)}`]} />
+                <Tooltip contentStyle={{ fontSize: 12, borderRadius: 8 }} formatter={(value) => [`$${Number(value).toFixed(4)}`]} />
                 <Bar dataKey="cost" fill="#f59e0b" radius={[3, 3, 0, 0]} name="Cost ($)" />
               </BarChart>
             </ResponsiveContainer>

@@ -2,7 +2,6 @@
 
 import { useState, useEffect } from 'react';
 import { api, type AppSettings, type HealthStatus, type OllamaModel } from '@/lib/api';
-import { cn } from '@/lib/utils';
 
 export default function SettingsPage() {
   const [settings, setSettings] = useState<AppSettings | null>(null);
