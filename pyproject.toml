@@ -4,31 +4,31 @@ version = "1.0.0"
 description = "Production RAG system with built-in evaluation — hybrid retrieval, multi-model support, quality metrics dashboard"
 requires-python = ">=3.12"
 dependencies = [
-    "fastapi>=0.115.0",
-    "uvicorn[standard]>=0.32.0",
-    "pydantic>=2.10.0",
-    "pydantic-settings>=2.6.0",
-    "qdrant-client>=1.12.0",
-    "sentence-transformers>=3.3.0",
+    "fastapi>=0.168.4",
+    "uvicorn[standard]>=0.58.0",
+    "pydantic>=2.14.4",
+    "pydantic-settings>=2.16.4",
+    "qdrant-client>=1.21.0",
+    "sentence-transformers>=6.3.0",
     "rank-bm25>=0.2.2",
-    "httpx>=0.28.0",
-    "aiosqlite>=0.20.0",
-    "python-multipart>=0.0.12",
-    "pymupdf>=1.25.0",
-    "python-docx>=1.1.0",
-    "tiktoken>=0.8.0",
-    "numpy>=1.26.0",
-    "nltk>=3.9.0",
-    "openai>=1.55.0",
+    "httpx>=0.29.0",
+    "aiosqlite>=0.22.1",
+    "python-multipart>=0.0.37",
+    "pymupdf>=2.3",
+    "python-docx>=1.2.0",
+    "tiktoken>=0.14.0",
+    "numpy>=2.5.0",
+    "nltk>=3.10.4",
+    "openai>=3.76.0",
 ]
 
 [project.optional-dependencies]
 dev = [
-    "pytest>=8.3.0",
-    "pytest-asyncio>=0.24.0",
-    "httpx>=0.28.0",
-    "pyright>=1.1.390",
-    "ruff>=0.8.0",
+    "pytest>=9.2.0",
+    "pytest-asyncio>=1.5.0",
+    "httpx>=0.29.0",
+    "pyright>=1.1.414",
+    "ruff>=0.17.8",
 ]
 
 [project.scripts]
@@ -50,6 +50,12 @@ line-length = 100
 [tool.ruff.lint]
 select = ["E", "F", "I", "N", "UP", "B", "SIM"]
 
+[tool.ruff.lint.per-file-ignores]
+# Long prose strings: MCP tool descriptions and chunker text fixtures.
+"src/mcp_server.py" = ["E501"]
+"tests/test_chunker.py" = ["E501"]
+
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
 testpaths = ["tests"]
