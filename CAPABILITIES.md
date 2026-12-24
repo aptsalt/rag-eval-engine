@@ -258,7 +258,7 @@ Caches query results using **embedding similarity** (not just exact string match
 
 ```python
 hash = SHA256(f"{collection}:{query.strip().lower()}")
-point_id = abs(hash(hash_string)) % (2^63)
+point_id = int(hash[:15], 16)
 ```
 
 ### Statistics tracking
