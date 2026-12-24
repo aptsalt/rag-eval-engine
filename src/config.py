@@ -45,6 +45,9 @@ class Settings(BaseSettings):
     eval_on_query: bool = True
     eval_lightweight: bool = True  # only faithfulness + relevance in query mode
 
+    # API access: when set, every route except /health requires it
+    api_key: str | None = None
+
     # Database
     db_path: str = "data/rag_eval.db"
 
