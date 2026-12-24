@@ -55,6 +55,11 @@ def _query_hash(query: str, collection: str) -> str:
     return hashlib.sha256(f"{collection}:{query.strip().lower()}".encode()).hexdigest()
 
 
+def _point_id(query: str, collection: str) -> int:
+    # Derived from the digest: hash() differs between processes and would duplicate entries.
+    return int(_query_hash(query, collection)[:15], 16)
+
+
 async def cache_lookup(
     query: str,
     collection: str,
@@ -126,7 +131,7 @@ async def cache_store(
 
         await ensure_cache_collection()
 
-        point_id = abs(hash(_query_hash(query, collection))) % (2**63)
+        point_id = _point_id(query, collection)
         payload = {
             "query": query,
             "collection": collection,
