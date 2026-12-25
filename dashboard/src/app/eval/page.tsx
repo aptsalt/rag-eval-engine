@@ -14,7 +14,7 @@ import {
   BarChart,
   Bar,
   Legend,
-  AreaChart,
+  ComposedChart,
   Area,
 } from 'recharts';
 
@@ -121,14 +121,14 @@ export default function EvalDashboard() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Evaluation Dashboard</h1>
           <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
             Track RAG quality metrics across {metrics.total_queries} queries
           </p>
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
           <select
             value={selectedCollection || ''}
             onChange={(e) => setSelectedCollection(e.target.value || undefined)}
@@ -184,7 +184,11 @@ export default function EvalDashboard() {
           value={metrics.avg_hallucination_rate}
           format="percent"
           invert
-          description="Ungrounded claims rate (lower is better)"
+          description={
+            metrics.avg_hallucination_rate === null
+              ? 'Only measured by full evaluation, such as test set runs'
+              : 'Ungrounded claims rate (lower is better)'
+          }
         />
         <MetricCard
           label="P95 Latency"
@@ -233,7 +237,7 @@ export default function EvalDashboard() {
         <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">Faithfulness, relevance, and hallucination rate per query</p>
         <div className="mt-4 h-80">
           <ResponsiveContainer width="100%" height="100%">
-            <AreaChart data={chartData}>
+            <ComposedChart data={chartData} margin={{ top: 5, right: 5, bottom: 20, left: 5 }}>
               <defs>
                 <linearGradient id="faithGrad" x1="0" y1="0" x2="0" y2="1">
                   <stop offset="5%" stopColor="#16a34a" stopOpacity={0.1} />
@@ -251,11 +255,11 @@ export default function EvalDashboard() {
                 contentStyle={{ fontSize: 12, borderRadius: 8, background: 'var(--tooltip-bg, #fff)', border: '1px solid #e5e7eb' }}
                 formatter={(value) => [`${Number(value).toFixed(1)}%`]}
               />
-              <Legend />
+              <Legend verticalAlign="top" />
               <Area type="monotone" dataKey="faithfulness" stroke="#16a34a" strokeWidth={2} fill="url(#faithGrad)" name="Faithfulness" />
               <Area type="monotone" dataKey="relevance" stroke="#2563eb" strokeWidth={2} fill="url(#relGrad)" name="Relevance" />
               <Line type="monotone" dataKey="hallucination" stroke="#dc2626" strokeWidth={2} dot={false} name="Hallucination" />
-            </AreaChart>
+            </ComposedChart>
           </ResponsiveContainer>
         </div>
       </div>
@@ -356,16 +360,19 @@ function MetricCard({
       : format === 'ms'
         ? formatMs(value)
         : `$${value.toFixed(4)}`
-    : 'N/A';
-
-  const colorScore = value !== null
-    ? invert ? 1 - value : value
-    : 0.5;
+    : 'Not measured';
 
   return (
     <div className="rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 p-5">
       <p className="text-sm font-medium text-gray-500 dark:text-gray-400">{label}</p>
-      <p className={cn('mt-2 text-3xl font-bold', format === 'percent' ? scoreColor(colorScore) : 'text-gray-900 dark:text-white')}>
+      <p className={cn(
+        'mt-2 font-bold',
+        value === null
+          ? 'text-xl text-gray-500 dark:text-gray-400'
+          : format === 'percent'
+            ? cn('text-2xl xl:text-3xl', scoreColor(invert ? 1 - value : value))
+            : 'text-2xl xl:text-3xl text-gray-900 dark:text-white'
+      )}>
         {displayValue}
       </p>
       <p className="mt-1 text-xs text-gray-400">{description}</p>

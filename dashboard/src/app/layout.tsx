@@ -33,7 +33,7 @@ export default function RootLayout({
         <ToastProvider>
           <div className="flex h-screen bg-gray-50 dark:bg-gray-900">
             <Sidebar />
-            <main className="flex-1 overflow-y-auto p-6 md:p-8">{children}</main>
+            <main className="flex-1 overflow-y-auto p-6 pt-16 md:p-8">{children}</main>
           </div>
         </ToastProvider>
       </body>

@@ -1,7 +1,7 @@
 [project]
 name = "rag-eval-engine"
 version = "1.0.0"
-description = "Production RAG system with built-in evaluation — hybrid retrieval, multi-model support, quality metrics dashboard"
+description = "RAG over your own documents, with hybrid retrieval and built-in answer scoring"
 requires-python = ">=3.12"
 dependencies = [
     "fastapi>=0.168.4",
@@ -36,6 +36,9 @@ dev = [
 
 [project.scripts]
 rag-mcp = "src.mcp_server:main"
+
+[tool.setuptools.packages.find]
+include = ["src*"]
 
 [tool.pyright]
 pythonVersion = "3.12"

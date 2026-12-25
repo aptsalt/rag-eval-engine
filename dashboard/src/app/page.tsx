@@ -385,7 +385,7 @@ export default function QueryPlayground() {
                       <>
                         <ScoreBadge label="Faithfulness" value={msg.evalScores.faithfulness} />
                         <ScoreBadge label="Relevance" value={msg.evalScores.relevance} />
-                        {msg.evalScores.hallucination_rate > 0 && (
+                        {msg.evalScores.hallucination_rate !== null && (
                           <ScoreBadge label="Hallucination" value={msg.evalScores.hallucination_rate} invert />
                         )}
                       </>

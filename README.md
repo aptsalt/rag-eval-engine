@@ -11,6 +11,7 @@
   <a href="#architecture"><strong>Architecture</strong></a> &middot;
   <a href="#mcp-server"><strong>MCP</strong></a> &middot;
   <a href="#api-reference"><strong>API</strong></a> &middot;
+  <a href="#retrieval-benchmark"><strong>Benchmark</strong></a> &middot;
   <a href="#configuration"><strong>Config</strong></a>
 </p>
 
@@ -34,6 +35,8 @@ RAG Eval Engine is a RAG system that doesn't just answer questions — it can al
 **The problem:** Most RAG systems are black boxes. You stuff documents in, get answers out, and hope they're good.
 
 **The solution:** Build evaluation into the pipeline itself.
+
+**Measured:** on BEIR SciFact (300 test queries), hybrid retrieval reaches 0.687 NDCG@10 against 0.645 for vector search alone and 0.654 for BM25. CI re-runs [this benchmark](#retrieval-benchmark) on every push.
 
 > Streamed queries (`"stream": true`, the dashboard's default mode) are scored, logged and cached after the stream finishes. Their scores appear on the Eval page, not in the chat.
 >
@@ -75,7 +78,7 @@ RAG Eval Engine is a RAG system that doesn't just answer questions — it can al
 - Expose RAG as **MCP tools** for Claude Code / any MCP client
 - Tools: `rag_query`, `rag_retrieve`, `rag_ingest_text`, `rag_collections`, `rag_metrics`
 - JSON-RPC 2.0 over stdio (standard MCP transport)
-- Zero-config registration via `mcp-config.json`
+- Example registration in `mcp-config.json`
 
 ### Adaptive Retrieval
 - **Auto-tune** (opt in with `"auto_tune": true`) picks alpha and top-k from historical eval scores
@@ -93,9 +96,9 @@ RAG Eval Engine is a RAG system that doesn't just answer questions — it can al
 | **Context Recall** | Did we retrieve all necessary info? | LLM-as-judge (needs ground truth) |
 
 - Four metrics use an LLM judge (the same model that generated the answer); context precision is word overlap
-- **Lightweight mode** (default for queries) computes faithfulness and relevance only; the other fields are recorded as 0
-- Batch eval on test sets computes the full set
-- **Heuristic fallbacks** when LLM judge is unavailable
+- **Lightweight mode** (default for queries) computes faithfulness and relevance only. The other metrics are stored as empty, and the dashboard shows them as "Not measured"
+- Batch eval on test sets computes the full set and bypasses the query cache, so every question is answered and judged again
+- **Heuristic fallbacks** (word overlap) for faithfulness, relevance and hallucination when the judge call fails
 - All results stored in SQLite with timestamps for time-series analysis
 - **Auto-generate** test questions from your documents
 
@@ -115,7 +118,7 @@ RAG Eval Engine is a RAG system that doesn't just answer questions — it can al
 - **Skeleton loading** shimmer states replace all loading spinners
 - **Toast notifications** for success/error feedback
 - **CSV export** for evaluation metrics
-- **Keyboard shortcuts** — `Ctrl+K` to focus query, nav hints in sidebar
+- **Keyboard shortcuts** — `Ctrl+K` to focus query; `K`, `D`, `R`, `E` to switch pages
 - **Cache hit badges** and cost tracking on query responses
 
 ### Screenshots
@@ -132,6 +135,8 @@ RAG Eval Engine is a RAG system that doesn't just answer questions — it can al
 |---|---|
 | ![Test Sets](screenshots/05-test-sets.png) | ![Settings](screenshots/06-settings.png) |
 
+The evaluation screenshot uses 12 made-up example rows to show the layout; its scores are not results. Measured results are in [Retrieval benchmark](#retrieval-benchmark).
+
 ---
 
 ## MCP Server
@@ -146,13 +151,15 @@ Add to your `.claude/settings.json` or project `.mcp.json`:
 {
   "mcpServers": {
     "rag-eval-engine": {
-      "command": "python",
+      "command": "/path/to/rag-eval-engine/.venv/bin/python",
       "args": ["-m", "src.mcp_server"],
       "cwd": "/path/to/rag-eval-engine"
     }
   }
 }
 ```
+
+Use the virtual environment's Python from [Quick Start](#quick-start), and keep Qdrant running. `pip install -e .` also installs the server as the `rag-mcp` command.
 
 ### Available Tools
 
@@ -315,7 +322,7 @@ RAG_HYBRID_ALPHA=0.7                       # 0=pure BM25, 1=pure vector
 RAG_DEFAULT_TOP_K=5                        # chunks to retrieve
 
 # Evaluation
-RAG_EVAL_ON_QUERY=true                     # reported only; use the request's "evaluate" flag
+RAG_EVAL_ON_QUERY=true                     # false turns scoring off for every /api/query request
 RAG_EVAL_LIGHTWEIGHT=true                  # only faithfulness+relevance per query
 
 # Cache
@@ -380,7 +387,7 @@ rag-eval-engine/
 │       └── lib/
 │           ├── api.ts             # Type-safe API client
 │           └── utils.ts           # Formatting utilities
-├── tests/                         # 88 pytest cases
+├── tests/                         # 95 pytest cases
 ├── eval_datasets/                 # Sample Q&A pairs
 ├── sample_docs/                   # Sample PDFs for testing
 ├── mcp-config.json                # MCP server registration config
@@ -432,6 +439,7 @@ cd dashboard && npm run lint && npm run typecheck && npm run build
 - API endpoints — 8
 - API key, pricing and streamed-query recording — 20
 - Retrieval metrics and benchmark split handling — 4
+- Unmeasured scores, and batch runs with cached questions — 3
 
 They use fake models and an in-memory Qdrant; no LLM or embedding model is called. The dashboard has no tests.
 
@@ -442,6 +450,8 @@ They use fake models and an in-memory Qdrant; no LLM or embedding model is calle
 - Streamed answers carry no usage data, so their token counts and cost are estimated.
 - A stream that fails or is abandoned midway is not recorded.
 - The cost estimate comes from a static price table, and judge calls are not counted.
+- A judge reply with no number in it is scored 0.5, and so is context recall when its judge call fails.
+- Rows scored in lightweight mode before December 2026 hold 0, not empty, for hallucination rate and context precision.
 - `use_reranker` is reported by `/api/settings` but has no effect.
 - Authentication is a single shared key; there are no users or roles.
 
@@ -455,7 +465,7 @@ They use fake models and an in-memory Qdrant; no LLM or embedding model is calle
 4. **Semantic caching**: An embedding-based cache catches semantically similar queries, not just exact matches.
 5. **Adaptive retrieval**: Retrieval parameters are correlated with eval scores to suggest alpha/top-k.
 6. **SQLite for metrics**: Zero-config, WAL mode for concurrent access. Metrics are a write-heavy append-only workload — perfect for SQLite.
-7. **Heuristic fallbacks**: When the LLM judge is slow or unavailable, word-overlap heuristics provide approximate scores.
+7. **Heuristic fallbacks**: When a judge call fails, word-overlap heuristics provide approximate scores.
 8. **MCP integration**: Expose your knowledge base as tools for AI coding assistants via the Model Context Protocol.
 
 ---
