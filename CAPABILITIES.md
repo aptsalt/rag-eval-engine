@@ -12,7 +12,7 @@
 4. [Multi-Provider LLM Routing](#3-multi-provider-llm-routing)
 5. [Semantic Query Cache](#4-semantic-query-cache-fact-pattern)
 6. [Evaluation Engine](#5-evaluation-engine)
-7. [Adaptive Retrieval (Self-Learning)](#6-adaptive-retrieval-self-learning)
+7. [Adaptive Retrieval](#6-adaptive-retrieval)
 8. [MCP Server](#7-mcp-server)
 9. [Dashboard (6 Pages)](#8-dashboard-6-pages)
 10. [Infrastructure & DevOps](#9-infrastructure--devops)
@@ -97,7 +97,7 @@ Pure vector search misses exact keyword matches ("error code 404" won't match "H
 
 - **Information retrieval theory** — BM25, cosine similarity, rank fusion
 - **Algorithm design** — RRF implementation with configurable weighting
-- **System design** — Two parallel search paths merged at retrieval time
+- **System design** — Two search paths merged at retrieval time
 - **Performance optimization** — In-memory caching, oversample-then-filter
 
 ---
@@ -226,7 +226,7 @@ Model matching uses case-insensitive substring matching against the cost table.
 
 ### What it does
 
-Caches query results using **embedding similarity** (not just exact string matching). If someone asks "What is machine learning?" and the cache has "Explain ML", it recognizes they're semantically identical and returns the cached result instead of running the full pipeline.
+Caches query results using **embedding similarity** (not just exact string matching). A query whose embedding is at least 0.95 similar to a cached one gets the cached answer instead of running the full pipeline.
 
 ### How it works (`src/caching/query_cache.py`)
 
@@ -272,7 +272,6 @@ Every lookup records a hit or miss in SQLite's `cache_stats` table with the save
 ### Skills demonstrated
 
 - **Caching architecture** — Semantic similarity cache (not just hash-based)
-- **The FACT pattern** — Fetch-And-Cache-Together, used in production RAG systems
 - **Performance optimization** — a cache hit skips retrieval, generation and judging
 - **Observability** — Hit/miss tracking with latency savings metrics
 
@@ -309,7 +308,7 @@ Score parsing uses regex to extract the first float from the response, clamped t
 
 ### Heuristic fallbacks
 
-When the LLM judge is unavailable or too slow, word-overlap heuristics provide approximate scores:
+When a judge call fails, word-overlap heuristics provide approximate scores:
 
 ```python
 # Faithfulness heuristic
@@ -329,16 +328,16 @@ score = len(overlap) / len(answer_words)
 ### Batch evaluation (`src/evaluation/eval_pipeline.py`)
 
 1. Load test set (question + optional ground truth pairs)
-2. Run each question through the full pipeline with all 5 metrics
+2. Run each question through the full pipeline, bypassing the query cache, with all 5 metrics (context recall only where there is ground truth)
 3. Aggregate averages across the test set
-4. Store results with status tracking (pending → running → completed)
+4. Store results with status tracking (running → completed)
 
 ### Test set auto-generation (`src/evaluation/test_sets.py`)
 
-- Fetches 10 random chunks from the collection via Qdrant
+- Takes up to 10 chunks from the collection via Qdrant (the first ones returned, not a random sample)
 - Asks the LLM to generate diverse Q&A pairs from those chunks
 - Parses JSON output (handles markdown code blocks)
-- Stores as reusable test set for repeated evaluation
+- Stores them as a reusable test set when a name is given
 
 ### Skills demonstrated
 
@@ -350,11 +349,11 @@ score = len(overlap) / len(answer_words)
 
 ---
 
-## 6. Adaptive Retrieval (Self-Learning)
+## 6. Adaptive Retrieval
 
 ### What it does
 
-The system learns from its own performance. It correlates retrieval parameters (alpha, top_k) with evaluation scores to automatically recommend the optimal configuration for each collection.
+With `auto_tune`, the system correlates retrieval parameters (alpha, top_k) with evaluation scores to recommend the best-scoring configuration for each collection.
 
 ### How it works (`src/retrieval/auto_tune.py`)
 
@@ -370,8 +369,8 @@ The system learns from its own performance. It correlates retrieval parameters (
 
 | Constraint | Value | Purpose |
 |------------|-------|---------|
-| Minimum queries before tuning | 10 | Prevent premature optimization |
-| Minimum data points per bin | 3 | Statistical significance |
+| Minimum queries before tuning | 10 | Avoid tuning on very little data |
+| Minimum data points per bin | 3 | Skip bins with almost no data (no significance test) |
 | Query lookback window | 500 | Focus on recent performance |
 
 ### Integration
@@ -381,14 +380,13 @@ When `auto_tune: true` is passed to the query endpoint:
 2. If sufficient data exists, recommended alpha/top_k override defaults
 3. The parameters used are logged in `query_log` for future tuning cycles
 
-This creates a **feedback loop** — the system continuously improves its retrieval as more queries are evaluated.
+This closes a feedback loop between scores and retrieval settings. It only compares settings that have already been tried, and its effect on quality has not been measured.
 
 ### Skills demonstrated
 
 - **Feedback loops** — Feedback loop between evaluation and retrieval
 - **Statistical analysis** — Binned histogram approach for parameter optimization
 - **Production ML patterns** — Minimum sample requirements, lookback windows
-- **Incremental improvement** — System gets better with usage, no manual tuning
 
 ---
 
@@ -444,9 +442,9 @@ Exposes the entire RAG system as **Model Context Protocol** tools, letting Claud
 ![Query Playground](screenshots/01-query-playground.png)
 
 - Chat interface with real-time **SSE streaming** (tokens appear as generated)
-- Model selector dropdown (all Ollama models + cloud providers)
+- Model selector dropdown (local Ollama models)
 - Collection selector with top-k control
-- **Eval score badges** on each response (faithfulness %, relevance %)
+- **Eval score badges** when streaming is off (streamed answers are scored afterwards, on the Eval page)
 - **Cache hit badge** (amber) when response served from cache
 - **Cost badge** ($0.00 for Ollama, actual cost for cloud)
 - Suggested starter queries for empty state
@@ -536,8 +534,8 @@ Exposes the entire RAG system as **Model Context Protocol** tools, letting Claud
 
 - **Engine:** SQLite with WAL (Write-Ahead Logging) mode
 - **Async:** aiosqlite for non-blocking queries
-- **8 tables:** documents, ingestion_jobs, query_log, eval_results, test_sets, cache_stats, eval_runs
-- **7 indexes** on frequently queried columns
+- **7 tables:** documents, ingestion_jobs, query_log, eval_results, test_sets, cache_stats, eval_runs
+- **6 indexes** on frequently queried columns
 - **Migrations:** `init_db()` handles ALTER TABLE for schema evolution on existing databases
 - **Foreign keys** enabled for referential integrity
 
@@ -545,7 +543,7 @@ Exposes the entire RAG system as **Model Context Protocol** tools, letting Claud
 
 ```yaml
 3 services:
-  qdrant     → 2GB memory limit, health check on /healthz
+  qdrant     → 2GB memory limit, TCP health check on port 6333
   api        → 4GB memory limit, health check on /health, depends_on: qdrant (healthy)
   dashboard  → 512MB memory limit, depends_on: api (healthy)
 
@@ -561,22 +559,23 @@ Exposes the entire RAG system as **Model Context Protocol** tools, letting Claud
 ### CI Pipeline (`.github/workflows/ci.yml`)
 
 ```
-Backend:  ruff lint → pyright type check → pytest (88 tests)
+Backend:  ruff lint → pyright type check → pytest (95 tests) → embedding smoke test
+Benchmark: SciFact retrieval metrics must reproduce
 Dashboard: next lint → tsc --noEmit → npm run build
 ```
 
-Triggers on push to main and all pull requests.
+Triggers on every push and pull request.
 
 ### API Middleware (`src/main.py`)
 
-- **CORS:** Configurable allowed origins
+- **CORS:** Fixed list of localhost origins
 - **Response timing:** `X-Response-Time` header on every response
 - **Lifespan management:** DB init, cache collection init, Ollama health check
 
 ### Configuration (`src/config.py`)
 
 - **Pydantic BaseSettings** with env prefix `RAG_`
-- **19 settings** covering: Qdrant, embedding, chunking, LLM, retrieval, cache, evaluation, database, upload limits
+- **26 settings** covering: Qdrant, embedding, chunking, LLM, retrieval, cache, evaluation, database, upload limits
 - **Type-safe** with Literal types for enums (strategy, model names)
 - `.env` file support
 
@@ -598,8 +597,8 @@ Triggers on push to main and all pull requests.
 |-------|------------------------|
 | **Python async/await** | All DB queries, HTTP clients, embedding, streaming |
 | **FastAPI** | REST API, SSE streaming, middleware, lifespan management |
-| **API design** | 20 endpoints, consistent response formats, error handling |
-| **Database design** | 8-table SQLite schema with indexes, WAL mode, migrations |
+| **API design** | 21 endpoints, consistent response formats, error handling |
+| **Database design** | 7-table SQLite schema with indexes, WAL mode, migrations |
 | **Caching** | Semantic cache with Qdrant, TTL, similarity threshold |
 | **Algorithm implementation** | RRF, BM25, LLM-as-judge, auto-tuning |
 
@@ -655,8 +654,6 @@ Triggers on push to main and all pull requests.
 
 | Metric | Value |
 |--------|-------|
-| Python source files | 15 modules across 7 packages |
-| TypeScript source files | 10 components + pages |
 | API endpoints | 21 |
 | MCP tools | 5 |
 | Eval metrics | 5 |
@@ -665,7 +662,7 @@ Triggers on push to main and all pull requests.
 | Embedding models | 3 (MiniLM, BGE, OpenAI) |
 | Dashboard pages | 6 |
 | Database tables | 7 |
-| Tests | 88 |
-| Supported file types | 20+ (PDF, DOCX, TXT, MD, 15+ code formats) |
+| Tests | 95 |
+| Supported file types | 22 extensions (PDF, DOCX, TXT, MD, CSV and 17 code or config formats) |
 | Docker services | 3 (Qdrant, API, Dashboard) |
-| CI jobs | 2 (backend + dashboard) |
+| CI jobs | 3 (backend, retrieval benchmark, dashboard) |

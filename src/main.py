@@ -50,9 +50,8 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
 app = FastAPI(
     title="RAG Eval Engine",
     description=(
-        "Production RAG system with built-in evaluation"
-        " — hybrid retrieval, multi-model support,"
-        " quality metrics dashboard"
+        "RAG over your own documents, with hybrid retrieval"
+        " and built-in answer scoring"
     ),
     version="1.0.0",
     lifespan=lifespan,

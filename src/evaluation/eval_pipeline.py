@@ -93,6 +93,8 @@ async def record_query(
     latency_ms: float,
     evaluate: bool,
     lightweight_eval: bool,
+    ground_truth: str | None = None,
+    use_cache: bool = True,
 ) -> EvalScores | None:
     """Evaluate, log and cache an answered query. Shared by streamed and plain requests."""
     from src.caching.query_cache import CachedResult, cache_store
@@ -103,6 +105,7 @@ async def record_query(
             query=query,
             answer=response.content,
             context_chunks=context.chunks,
+            ground_truth=ground_truth,
             model=model,
             lightweight=lightweight_eval,
             latency_retrieval_ms=context.latency_ms,
@@ -142,6 +145,9 @@ async def record_query(
             "hallucination_rate": eval_scores.hallucination_rate,
         }
 
+    if not use_cache:
+        return eval_scores
+
     await cache_store(
         query,
         collection,
@@ -167,6 +173,8 @@ async def run_query_pipeline(
     lightweight_eval: bool = True,
     alpha: float | None = None,
     auto_tune: bool = False,
+    ground_truth: str | None = None,
+    use_cache: bool = True,
 ) -> QueryResult:
     from src.caching.query_cache import cache_lookup
 
@@ -175,7 +183,7 @@ async def run_query_pipeline(
     start = time.perf_counter()
 
     # Check cache first
-    cached = await cache_lookup(query, collection)
+    cached = await cache_lookup(query, collection) if use_cache else None
     if cached is not None:
         total_latency = (time.perf_counter() - start) * 1000
         return QueryResult(
@@ -209,6 +217,8 @@ async def run_query_pipeline(
         latency_ms=total_latency,
         evaluate=evaluate,
         lightweight_eval=lightweight_eval,
+        ground_truth=ground_truth,
+        use_cache=use_cache,
     )
 
     return QueryResult(
@@ -268,23 +278,18 @@ async def run_batch_eval(
         ground_truth = q_item.get("ground_truth")
 
         try:
+            # A cached answer has no scores and may come from another model.
             query_result = await run_query_pipeline(
                 query=question,
                 collection=collection,
                 model=model,
                 evaluate=True,
                 lightweight_eval=False,
+                ground_truth=ground_truth,
+                use_cache=False,
             )
 
             if query_result.eval_scores:
-                if ground_truth:
-                    from src.evaluation.metrics import compute_context_recall
-                    context_chunks = [s.get("text", "") for s in query_result.sources]
-                    recall = await compute_context_recall(
-                        query_result.answer, ground_truth, context_chunks, model
-                    )
-                    query_result.eval_scores.context_recall = recall
-
                 result_data = {
                     "question": question,
                     "answer": query_result.answer,
@@ -299,8 +304,8 @@ async def run_batch_eval(
 
                 total_faithfulness += query_result.eval_scores.faithfulness
                 total_relevance += query_result.eval_scores.relevance
-                total_hallucination += query_result.eval_scores.hallucination_rate
-                total_precision += query_result.eval_scores.context_precision
+                total_hallucination += query_result.eval_scores.hallucination_rate or 0.0
+                total_precision += query_result.eval_scores.context_precision or 0.0
                 count += 1
 
         except Exception as exc:

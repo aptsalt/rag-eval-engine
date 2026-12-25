@@ -87,8 +87,8 @@ export interface Source {
 export interface EvalScores {
   faithfulness: number;
   relevance: number;
-  hallucination_rate: number;
-  context_precision: number;
+  hallucination_rate: number | null;
+  context_precision: number | null;
   context_recall: number | null;
   latency_retrieval_ms: number;
   latency_generation_ms: number;

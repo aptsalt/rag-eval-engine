@@ -13,8 +13,9 @@ logger = logging.getLogger(__name__)
 class EvalScores:
     faithfulness: float
     relevance: float
-    hallucination_rate: float
-    context_precision: float
+    # None means "not measured", which must never be read as a score of 0.
+    hallucination_rate: float | None = None
+    context_precision: float | None = None
     context_recall: float | None = None
     latency_retrieval_ms: float = 0.0
     latency_generation_ms: float = 0.0
@@ -199,9 +200,9 @@ async def evaluate_query(
     faithfulness = await compute_faithfulness(query, answer, context_chunks, model)
     relevance = await compute_relevance(query, answer, model)
 
-    hallucination_rate = 0.0
-    context_precision = 0.0
-    context_recall = None
+    hallucination_rate: float | None = None
+    context_precision: float | None = None
+    context_recall: float | None = None
 
     if not lightweight:
         hallucination_rate = await compute_hallucination_rate(answer, context_chunks, model)

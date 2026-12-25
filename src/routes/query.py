@@ -43,8 +43,8 @@ class SourceInfo(BaseModel):
 class EvalScoresResponse(BaseModel):
     faithfulness: float
     relevance: float
-    hallucination_rate: float
-    context_precision: float
+    hallucination_rate: float | None = None
+    context_precision: float | None = None
     context_recall: float | None = None
     latency_retrieval_ms: float
     latency_generation_ms: float
