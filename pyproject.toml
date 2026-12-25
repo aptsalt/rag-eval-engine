@@ -23,6 +23,9 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+eval = [
+    "datasets>=5.0.0",
+]
 dev = [
     "pytest>=9.2.0",
     "pytest-asyncio>=1.5.0",
@@ -59,3 +62,4 @@ select = ["E", "F", "I", "N", "UP", "B", "SIM"]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 testpaths = ["tests"]
+pythonpath = ["."]

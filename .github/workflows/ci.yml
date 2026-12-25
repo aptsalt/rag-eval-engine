@@ -39,6 +39,23 @@ jobs:
       - name: Local embedding smoke test
         run: python -c "from src.ingestion.embedder import embed_texts; assert len(embed_texts(['ci'])[0]) == 384"
 
+  retrieval-benchmark:
+    name: Retrieval benchmark (SciFact, CPU)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: pyproject.toml
+      - name: Install dependencies
+        run: |
+          pip install torch --index-url https://download.pytorch.org/whl/cpu
+          pip install -e ".[eval]"
+      - name: Fail if the committed test metrics no longer reproduce
+        run: python -m benchmarks.scifact --check
+
   dashboard:
     runs-on: ubuntu-latest
     defaults:
