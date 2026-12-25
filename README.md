@@ -392,6 +392,28 @@ rag-eval-engine/
 
 ---
 
+## Retrieval benchmark
+
+The LLM-judge scores above need a model server. Retrieval is measured separately, without one, on [BEIR SciFact](https://huggingface.co/datasets/BeIR/scifact) (5,183 abstracts, 300 test queries), using the engine's own BM25 index, vector search, `all-MiniLM-L6-v2` embedder and rank fusion.
+
+```bash
+pip install -e ".[dev,eval]"
+python -m benchmarks.scifact --check   # CPU only; CI runs this on every push
+```
+
+| Ranking (test queries) | NDCG@10 | Recall@10 | MRR@10 |
+|---|---|---|---|
+| BM25 | 0.654 | 0.786 | 0.618 |
+| Vector | 0.645 | 0.783 | 0.605 |
+| Hybrid, default `alpha=0.7` | 0.669 | 0.806 | 0.630 |
+| Hybrid, `alpha=0.5` chosen on train | **0.687** | **0.838** | **0.644** |
+
+`alpha` was picked from seven values by NDCG@10 on 807 train queries (two train queries that also appear in test were dropped first). On test, `alpha=0.5` gains 0.042 NDCG@10 over vector search alone (95% paired bootstrap interval 0.018 to 0.066) and 0.018 over the default (0.004 to 0.032). The default is still 0.7: this is one dataset of scientific claims, so tune on your own documents before changing it.
+
+Not covered: chunking (each abstract is indexed whole), generation, and the LLM judge. Full output is in [`benchmarks/results/scifact.json`](benchmarks/results/scifact.json).
+
+---
+
 ## Testing
 
 ```bash
@@ -403,12 +425,13 @@ pytest tests/ -v
 cd dashboard && npm run lint && npm run typecheck && npm run build
 ```
 
-**88 test cases** (`pytest`):
+**Tests** (`pytest`):
 - Chunking strategies (fixed, recursive, semantic) — 24
 - BM25 indexing and Reciprocal Rank Fusion — 15
 - Eval score parsing and heuristics — 21
 - API endpoints — 8
 - API key, pricing and streamed-query recording — 20
+- Retrieval metrics and benchmark split handling — 4
 
 They use fake models and an in-memory Qdrant; no LLM or embedding model is called. The dashboard has no tests.
 
